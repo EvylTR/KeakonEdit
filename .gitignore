@@ -1,0 +1,29 @@
+# KeakonEdit — archivos que no van al repo.
+# Compilación
+build/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.o
+*.a
+*.so
+# Binarios de Windows
+*.exe
+*.dll
+*.lib
+*.pdb
+# Caché local de la app (miniaturas, proxies, sonidos generados)
+cache/
+# Auto-guardados del editor
+*.autosave.keakon
+# Archivos de usuario/IDE
+*.user
+.vscode/
+.idea/
+*.swp
+*~
+# Modelos de IA descargados (ONNX) y plugins OpenFX locales
+models/
+ofx-plugins/
