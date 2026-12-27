@@ -1,0 +1,42 @@
+# KeakonEdit — compilación en Windows (Qt 6 + C++20)
+# Cada push compila el programa en Windows, corre todos los tests
+# (catálogo, modelo v2, exportación, audio) y sube el .exe como artefacto,
+# así se verifica que el código compila aunque el autor no tenga Qt instalado.
+name: Windows build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Qt 6.7.2
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.7.2"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtmultimedia
+
+      - name: Instalar FFmpeg (para exportar y para los tests de audio)
+        run: choco install ffmpeg -y
+
+      - name: Configurar (CMake)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --config Release
+
+      - name: Tests (ctest)
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Subir .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeakonEdit-windows
+          path: build/Release/KeakonEdit.exe
