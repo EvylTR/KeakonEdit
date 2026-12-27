@@ -592,26 +592,30 @@ QJsonObject McpServer::callTool(const QString& name, const QJsonObject& args) {
 
 // --- Recursos ---
 QJsonArray McpServer::resourcesList() const {
+    // Tipo de retorno explícito: con `auto` GCC rechaza usar la lambda
+    // dentro de la lista de inicialización del retorno ("use of 'res'
+    // before deduction of 'auto'").
     auto res = [](const QString& uri, const QString& name,
-                  const QString& desc) {
+                  const QString& desc) -> QJsonObject {
         return QJsonObject{{"uri", uri},
                            {"name", name},
                            {"description", desc},
                            {"mimeType", "application/json"}};
-    return {
-        res("keakon://project/state", "Estado del proyecto",
-            "Proyecto completo en JSON (nombre, formato, pistas y clips)."),
-        res("keakon://project/clips", "Clips del proyecto",
-            "Lista de clips con pista, tipo, inicio y duración."),
-        res("keakon://catalog/filters", "Catálogo de filtros",
-            "Los 20 filtros con su eq de FFmpeg."),
-        res("keakon://catalog/effects", "Catálogo de efectos",
-            "Los 18 efectos con su filtro FFmpeg y su shader."),
-        res("keakon://catalog/transitions", "Catálogo de transiciones",
-            "Las 15 transiciones con su nombre xfade de FFmpeg."),
-        res("keakon://export/presets", "Presets de exportación",
-            "Resoluciones, formatos, bitrates y codificadores disponibles."),
     };
+    QJsonArray list;
+    list.append(res("keakon://project/state", "Estado del proyecto",
+                    "Proyecto completo en JSON (nombre, formato, pistas y clips)."));
+    list.append(res("keakon://project/clips", "Clips del proyecto",
+                    "Lista de clips con pista, tipo, inicio y duración."));
+    list.append(res("keakon://catalog/filters", "Catálogo de filtros",
+                    "Los 20 filtros con su eq de FFmpeg."));
+    list.append(res("keakon://catalog/effects", "Catálogo de efectos",
+                    "Los 18 efectos con su filtro FFmpeg y su shader."));
+    list.append(res("keakon://catalog/transitions", "Catálogo de transiciones",
+                    "Las 15 transiciones con su nombre xfade de FFmpeg."));
+    list.append(res("keakon://export/presets", "Presets de exportación",
+                    "Resoluciones, formatos, bitrates y codificadores disponibles."));
+    return list;
 }
 
 QJsonObject McpServer::readResource(const QString& uri) {

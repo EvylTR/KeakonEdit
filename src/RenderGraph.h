@@ -71,10 +71,21 @@
 // QRhi vive en el módulo privado de QtGui; QShaderBaker, en ShaderTools.
 // qrhi_platform.h declara los parámetros de inicio por backend
 // (QRhiVulkanInitParams, QRhiD3D12InitParams, QRhiGles2InitParams).
+// La API pública <rhi/...> existe desde Qt 6.6 (el workflow de Windows usa
+// Qt 6.7.2); en Qt < 6.6 QRhi/QShader/QShaderBaker solo están en los
+// headers privados, con la misma API, así que se incluyen esos.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
 #include <rhi/qrhi.h>
 #include <rhi/qrhi_platform.h>
 #include <rhi/qshader.h>
 #include <rhi/qshaderbaker.h>
+#else
+#include <QtGui/private/qrhi_p.h>
+#include <QtGui/private/qrhivulkan_p.h>
+#include <QtGui/private/qrhigles2_p.h>
+#include <QtGui/private/qshader_p.h>
+#include <QtShaderTools/private/qshaderbaker_p.h>
+#endif
 
 #include "EffectRegistry.h"
 #include "Project.h"

@@ -44,9 +44,11 @@ bool Database::open() {
 
 void Database::close() {
     if (m_db.isOpen()) m_db.close();
+    // Soltar nuestra referencia ANTES de removeDatabase: si no, Qt avisa
+    // "connection ... is still in use, all queries will cease to work".
+    m_db = QSqlDatabase();
     if (QSqlDatabase::contains(m_connectionName))
         QSqlDatabase::removeDatabase(m_connectionName);
-    m_db = QSqlDatabase();
 }
 
 bool Database::isOpen() const { return m_db.isOpen(); }
@@ -69,7 +71,11 @@ bool Database::createSchema() {
         "  track_kind TEXT NOT NULL,"
         "  type TEXT NOT NULL,"
         "  name TEXT NOT NULL,"
-        "  material_id TEXT NOT NULL,"
+        "  material_id TEXT,"
+        // material_id PUEDE ser NULL: los clips de texto y las capas de
+        // ajuste no tienen medio (antes era NOT NULL y guardar un
+        // proyecto con clips de texto fallaba con "NOT NULL constraint
+        // failed: clips.material_id").
         "  start_us INTEGER NOT NULL,"
         "  duration_us INTEGER NOT NULL)",
         "CREATE INDEX IF NOT EXISTS idx_clips_project "
@@ -255,10 +261,19 @@ QString Database::getSetting(const QString& key,
 
 bool Database::addRecent(const QString& path) {
     if (!m_db.isOpen()) return false;
+    // Borrar y reinsertar (en vez de UPDATE): así un reciente reabierto
+    // consigue un id nuevo y sube arriba aunque caiga en el mismo
+    // milisegundo que el anterior (last_opened empataría y el orden
+    // por id lo dejaría abajo).
+    QSqlQuery del(m_db);
+    del.prepare("DELETE FROM recent WHERE path=:path");
+    del.bindValue(":path", path);
+    if (!del.exec()) {
+        m_lastError = del.lastError().text();
+        return false;
+    }
     QSqlQuery q(m_db);
-    q.prepare(
-        "INSERT INTO recent (path, last_opened) VALUES (:path, :when) "
-        "ON CONFLICT(path) DO UPDATE SET last_opened=excluded.last_opened");
+    q.prepare("INSERT INTO recent (path, last_opened) VALUES (:path, :when)");
     q.bindValue(":path", path);
     q.bindValue(":when", QDateTime::currentMSecsSinceEpoch());
     if (!q.exec()) {
@@ -272,7 +287,9 @@ QStringList Database::recentPaths(int limit) const {
     QStringList paths;
     if (!m_db.isOpen()) return paths;
     QSqlQuery q(m_db);
-    q.prepare("SELECT path FROM recent ORDER BY last_opened DESC LIMIT :n");
+    // Desempate por id: dos recientes añadidos en el mismo milisegundo
+    // empatan en last_opened y el orden sería arbitrario.
+    q.prepare("SELECT path FROM recent ORDER BY last_opened DESC, id DESC LIMIT :n");
     q.bindValue(":n", limit);
     if (!q.exec()) return paths;
     while (q.next()) paths.append(q.value(0).toString());
