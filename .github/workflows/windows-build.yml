@@ -21,7 +21,7 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: qtmultimedia
+          modules: qtmultimedia qtshadertools
 
       - name: Instalar FFmpeg (para exportar y para los tests de audio)
         run: choco install ffmpeg -y
