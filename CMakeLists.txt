@@ -16,7 +16,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGLWidgets Multimedia Sql Network)
+find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGLWidgets Multimedia Sql Network ShaderTools)
 
 qt_add_executable(KeakonEdit
     src/main.cpp
@@ -48,14 +48,17 @@ qt_add_executable(KeakonEdit
     # Sonda de medios (ffprobe) y caché local (miniaturas, proxies).
     src/MediaProbe.cpp
     src/Cache.cpp
-    # NOTA: src/RenderGraph.cpp (grafo GPU sobre Qt 6 RHI) no entra en el
-    # ejecutable todavía: necesita los headers privados de QtGui (rhi/) y
-    # Qt ShaderTools. Se enlaza cuando la vista previa migre a QRhi; el
-    # resto del programa no depende de él.
+    # Grafo GPU sobre Qt 6 RHI (RenderGraph): lo usa PreviewWidget, así
+    # que TIENE que entrar en el ejecutable. Antes estaba excluido con
+    # la nota de que "necesita los headers privados", pero PreviewWidget
+    # lo incluye y sin él no enlaza; en Qt < 6.6 se usan los headers
+    # privados (ver el bloque de includes de abajo).
+    src/RenderGraph.cpp
 )
 
 qt_add_resources(KeakonEdit "shaders"
-    PREFIX "/"
+    PREFIX "/shaders"
+    BASE src/shaders
     FILES
         src/shaders/glitch.frag
         src/shaders/blur.frag
@@ -77,6 +80,7 @@ qt_add_resources(KeakonEdit "shaders"
         src/shaders/color_grade.frag
         src/shaders/transition_mix.frag
         src/shaders/fullscreen.vert
+        src/shaders/EXAMPLE_effect_template.frag
 )
 
 target_link_libraries(KeakonEdit PRIVATE
@@ -85,7 +89,42 @@ target_link_libraries(KeakonEdit PRIVATE
     Qt6::Multimedia
     Qt6::Sql
     Qt6::Network
+    Qt6::ShaderTools
 )
+
+# En Qt < 6.6 QRhi/QShader/QShaderBaker son API privada: los headers viven
+# en <QtGui>/<versión>/QtGui/private/ y <QtShaderTools>/<versión>/...,
+# así que se localizan con find_path y se añaden solo en ese caso
+# (en Qt >= 6.6 se usan los headers públicos <rhi/...> y no hace falta).
+if (Qt6_VERSION VERSION_LESS 6.6.0)
+    get_target_property(_qt_gui_includes Qt6::Gui INTERFACE_INCLUDE_DIRECTORIES)
+    get_target_property(_qt_st_includes Qt6::ShaderTools INTERFACE_INCLUDE_DIRECTORIES)
+    get_target_property(_qt_core_includes Qt6::Core INTERFACE_INCLUDE_DIRECTORIES)
+    find_path(KEAKON_QTGUI_PRIVATE_INCLUDE_DIR
+        NAMES QtGui/private/qrhi_p.h
+        PATHS ${_qt_gui_includes} PATH_SUFFIXES ${Qt6_VERSION} NO_DEFAULT_PATH)
+    find_path(KEAKON_QTSHADERTOOLS_PRIVATE_INCLUDE_DIR
+        NAMES QtShaderTools/private/qshaderbaker_p.h
+        PATHS ${_qt_st_includes} PATH_SUFFIXES ${Qt6_VERSION} NO_DEFAULT_PATH)
+    find_path(KEAKON_QTCORE_PRIVATE_INCLUDE_DIR
+        NAMES QtCore/private/qglobal_p.h
+        PATHS ${_qt_core_includes} PATH_SUFFIXES ${Qt6_VERSION} NO_DEFAULT_PATH)
+    if (KEAKON_QTGUI_PRIVATE_INCLUDE_DIR AND KEAKON_QTSHADERTOOLS_PRIVATE_INCLUDE_DIR
+        AND KEAKON_QTCORE_PRIVATE_INCLUDE_DIR)
+        # Los headers privados se incluyen entre sí con rutas relativas
+        # (<private/qshader_p.h>), así que también hacen falta los
+        # subdirectorios QtGui/ y QtShaderTools/ de la versión.
+        target_include_directories(KeakonEdit PRIVATE
+            ${KEAKON_QTGUI_PRIVATE_INCLUDE_DIR}
+            ${KEAKON_QTGUI_PRIVATE_INCLUDE_DIR}/QtGui
+            ${KEAKON_QTSHADERTOOLS_PRIVATE_INCLUDE_DIR}
+            ${KEAKON_QTSHADERTOOLS_PRIVATE_INCLUDE_DIR}/QtShaderTools
+            ${KEAKON_QTCORE_PRIVATE_INCLUDE_DIR}
+            ${KEAKON_QTCORE_PRIVATE_INCLUDE_DIR}/QtCore)
+    else()
+        message(WARNING "Qt < 6.6 sin headers privados de QRhi: RenderGraph no compilará")
+    endif()
+endif()
 
 # El catálogo, los keyframes y el color son C++ puro: se prueban sin Qt.
 enable_testing()

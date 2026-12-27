@@ -157,7 +157,7 @@ El ejecutable queda en `build\Release\KeakonEdit.exe`. Cada push compila en GitH
 | OpenFX / ONNX Runtime | Preparado, fase 2 |
 | Control por IA (MCP) | v1 |
 | Proxies 4K, máscaras con seguimiento | Fase 2 |
-| Vista previa real con FFmpeg + shaders (RenderGraph/RHI) | Fase 2 |
+| Vista previa real con FFmpeg + shaders (RenderGraph/RHI) | v1 (compila; en Qt < 6.6 usa headers privados, en Qt >= 6.6 los públicos) |
 
 ## Hoja de ruta
 
